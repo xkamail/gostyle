@@ -7,6 +7,7 @@
 //	gostyle comments ./...               # narration-comment candidates as JSON (comment-review)
 //	gostyle comments -lines ./...        # same, as file:line: message for reviewdog
 //	gostyle skills install               # write the review skills into .claude/skills
+//	gostyle upgrade [version]            # go get -tool the new version, then reinstall skills
 //	gostyle version                      # print the gostyle version
 //
 // lint knows a package is a handler when it sits under <module>/api, /apis or /backoffice,
@@ -32,7 +33,7 @@ import (
 	"runtime/debug"
 )
 
-const usage = "usage: gostyle <lint|helpers|comments|skills|version> [flags] <packages>"
+const usage = "usage: gostyle <lint|helpers|comments|skills|upgrade|version> [flags] <packages>"
 
 func main() {
 	if len(os.Args) < 2 {
@@ -50,6 +51,8 @@ func main() {
 		runComments(args)
 	case "skills":
 		runSkills(args)
+	case "upgrade":
+		runUpgrade(args)
 	case "version":
 		fmt.Println(version())
 	default:

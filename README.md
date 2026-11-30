@@ -24,7 +24,8 @@ Globally, to run `gostyle` outside a repo that pins it:
 go install github.com/xkamail/gostyle@latest
 ```
 
-To upgrade a repo, re-run both per-repo commands with the new version (`@vX.Y.Z`), then lint and commit.
+To upgrade a repo, run `go tool gostyle upgrade` (or `upgrade vX.Y.Z`): it runs `go get -tool` for the new version,
+then the new version's `skills install` (pass `-dir` if the skills live elsewhere). Then lint and commit.
 Check the installed version with `go tool gostyle version` (or `gostyle version` for the global binary).
 
 ## Usage
@@ -35,6 +36,7 @@ go tool gostyle helpers ./...           # small, rarely-called funcs as JSON
 go tool gostyle helpers -tests ./...    # same for _test.go helpers, plus copies with the same body
 go tool gostyle comments [-lines] ./... # narration-comment candidates as JSON (or file:line lines)
 go tool gostyle skills install          # write go-review / helper-review / comment-review into .claude/skills
+go tool gostyle upgrade [vX.Y.Z]        # bump the pinned version and reinstall the skills
 go tool gostyle version                 # print the pinned version (also stamped into each installed SKILL.md)
 ```
 
