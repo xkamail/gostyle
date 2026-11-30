@@ -26,6 +26,26 @@ func f(userID string) error {
 	//req.Header.Set("X", y)
 	return nil
 }
+
+// Params is the request body.
+type Params struct {
+	// User id.
+	UserID string
+	*Paginate // paginate
+	// user id
+	userID string
+}
+
+type state struct {
+	// user id
+	userID string
+}
+
+// create the default user
+var defaultUser = newUser()
+
+// MaxUsers is the max users.
+const MaxUsers = 10
 `
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "p.go", src, parser.ParseComments)
@@ -41,6 +61,9 @@ func f(userID string) error {
 		"p.go:10": "narration",
 		"p.go:14": "restates-code",
 		"p.go:16": "commented-out-code",
+		"p.go:25": "restates-code",
+		"p.go:30": "restates-code",
+		"p.go:34": "narration",
 	}
 	if len(got) != len(want) {
 		t.Errorf("got %v, want %v", got, want)

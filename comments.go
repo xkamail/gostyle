@@ -85,36 +85,46 @@ func runComments(args []string) {
 	}
 }
 
+// scanFile checks every // comment except the ones godoc and godoclive publish: the
+// package doc and the doc or trailing comment of an exported func, type, const, var or
+// struct field.
 func scanFile(fset *token.FileSet, f *ast.File, lines []string, rel string) []finding {
-	var bodies []*ast.BlockStmt
+	published := map[*ast.CommentGroup]bool{f.Doc: true}
 	unexportedDocs := map[*ast.CommentGroup]string{}
 	ast.Inspect(f, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.FuncDecl:
-			if n.Body != nil {
-				bodies = append(bodies, n.Body)
-			}
-			if n.Doc != nil && !n.Name.IsExported() {
+			if n.Name.IsExported() {
+				published[n.Doc] = true
+			} else if n.Doc != nil {
 				unexportedDocs[n.Doc] = n.Name.Name
 			}
-		case *ast.FuncLit:
-			bodies = append(bodies, n.Body)
+		case *ast.GenDecl:
+			for _, spec := range n.Specs {
+				switch s := spec.(type) {
+				case *ast.TypeSpec:
+					if s.Name.IsExported() {
+						published[n.Doc], published[s.Doc], published[s.Comment] = true, true, true
+					}
+				case *ast.ValueSpec:
+					if anyExported(s.Names) {
+						published[n.Doc], published[s.Doc], published[s.Comment] = true, true, true
+					}
+				}
+			}
+		case *ast.Field:
+			// An embedded field has no names but is still part of the JSON shape.
+			if len(n.Names) == 0 || anyExported(n.Names) {
+				published[n.Doc], published[n.Comment] = true, true
+			}
 		}
 		return true
 	})
-	inBody := func(g *ast.CommentGroup) bool {
-		for _, b := range bodies {
-			if b.Pos() < g.Pos() && g.End() < b.End() {
-				return true
-			}
-		}
-		return false
-	}
 
 	var out []finding
 	for _, g := range f.Comments {
 		text := strings.TrimSpace(g.Text())
-		if text == "" || strings.HasPrefix(g.List[0].Text, "/*") {
+		if text == "" || strings.HasPrefix(g.List[0].Text, "/*") || published[g] {
 			continue
 		}
 		pos := fset.Position(g.Pos())
@@ -125,9 +135,6 @@ func scanFile(fset *token.FileSet, f *ast.File, lines []string, rel string) []fi
 			if strings.HasPrefix(text, fn+" ") && !strings.Contains(text, "\n") && !whyMarker.MatchString(text) {
 				add("restates-name", strings.TrimSpace(lines[fset.Position(g.End()).Line]))
 			}
-			continue
-		}
-		if !inBody(g) {
 			continue
 		}
 		code := codeFor(lines, pos, fset.Position(g.End()).Line)
@@ -177,6 +184,15 @@ func restates(text, code string) bool {
 		}
 	}
 	return words > 0 && words <= 8 && hits*2 >= words
+}
+
+func anyExported(names []*ast.Ident) bool {
+	for _, n := range names {
+		if n.IsExported() {
+			return true
+		}
+	}
+	return false
 }
 
 func parsesAsGo(text string) bool {

@@ -25,7 +25,7 @@ Each entry: `pos`, `reason`, `text` (the comment), `code` (the line it describes
 - `restates-name` — an unexported func's doc comment that opens with the func name.
 - `commented-out-code` — a single line that parses as Go.
 
-Already skipped: exported doc comments and struct field comments (godoc and doc generators read them), `_test.go`, generated files, comments containing a why-marker (`because`, `must`, `never`, `:`, `—`, …).
+Already skipped: the package doc and the doc or trailing comment of an exported func, type, const, var or struct field (godoc and doc generators read them), `_test.go`, generated files, comments containing a why-marker (`because`, `must`, `never`, `:`, `—`, …).
 
 Work one package at a time. Read the surrounding func before deciding — the scanner sees one line of code, you see the whole block.
 

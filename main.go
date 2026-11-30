@@ -21,8 +21,8 @@
 // counts test callers as callers, and also lists any helper whose body matches another's
 // apart from local names (helpers copied between packages).
 //
-// comments never fails either. It scans comments inside func bodies and doc comments on
-// unexported funcs; exported doc comments and struct field comments are left alone because
+// comments never fails either. It scans every // comment except the package doc and the
+// doc or trailing comment of an exported func, type, const, var or struct field, because
 // godoc and generated OpenAPI specs read them. The unambiguous cases (banners, multi-line
 // commented-out code) are lint's slopcomment rule.
 package main
