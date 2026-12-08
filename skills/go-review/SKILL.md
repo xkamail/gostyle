@@ -1,6 +1,7 @@
 ---
 name: go-review
 description: Review Go code changes against personal Golang conventions (embedded checklist below). Use when user says "/go-review", "review my go code", "review go changes", or wants to audit a diff/PR against their Go rules.
+disable-model-invocation: true
 ---
 
 <!-- Installed by `go tool gostyle skills install`; local edits are overwritten on reinstall. Put this repo's rules in references/local.md, which install never touches. -->
