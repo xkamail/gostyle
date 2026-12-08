@@ -262,7 +262,12 @@ var sharedSQL = &analysis.Analyzer{
 		}
 
 		for obj, n := range sqlUses {
-			if n >= 2 && n == uses[obj] {
+			if n != uses[obj] {
+				continue
+			}
+			if n == 1 {
+				pass.Reportf(obj.Pos(), "%s holds SQL for 1 call; write the SQL inline at the call", obj.Name())
+			} else {
 				pass.Reportf(obj.Pos(), "%s shares SQL across %d calls; write the SQL inline at each call", obj.Name(), n)
 			}
 		}

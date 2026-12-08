@@ -27,7 +27,10 @@ const createTables = `create table if not exists t (id int)`
 
 const statusPending = "pending"
 
-const onceQuery = `select 1`
+const onceQuery = `select 1` // want `onceQuery holds SQL for 1 call; write the SQL inline at the call`
+
+// countQuery also feeds a checksum, so it is not only SQL.
+const countQuery = `select count(*) from t`
 
 func run(ctx context.Context, b pgstmt.SelectStatement) {
 	_, _ = pgctx.Exec(ctx, updateResult, "a", "done")
@@ -47,12 +50,15 @@ func run(ctx context.Context, b pgstmt.SelectStatement) {
 
 	_, _ = pgctx.Exec(ctx, onceQuery)
 
+	_, _ = pgctx.Exec(ctx, countQuery)
+	_ = sha256.Sum256([]byte(countQuery))
+
 	slots := `select count(*) from pg_class` // want `slots shares SQL across 2 calls; write the SQL inline at each call`
 	var n int
 	_ = pgctx.QueryRow(ctx, slots).Scan(&n)
 	_ = pgctx.QueryRow(ctx, slots).Scan(&n)
 
-	q := `select a from t`
+	q := `select a from t` // want `q holds SQL for 1 call; write the SQL inline at the call`
 	_ = pgctx.QueryRow(ctx, q).Scan(&n)
 
 	r := `select a from t`
