@@ -23,7 +23,8 @@ import (
 )
 
 const (
-	pgctxPath = "github.com/acoshift/pgsql/pgctx"
+	pgctxPath  = "github.com/acoshift/pgsql/pgctx"
+	pgstmtPath = "github.com/acoshift/pgsql/pgstmt"
 )
 
 var (
@@ -36,7 +37,7 @@ var (
 
 func runLint() {
 	multichecker.Main(
-		pgIter, sqlStyle, sqlArgs, discardedErr, handlerErr, stdLog, ctxBackground,
+		pgIter, sqlStyle, sqlArgs, sharedSQL, discardedErr, handlerErr, stdLog, ctxBackground,
 		acronymName, moneyDecimal, validFirst, omitEmpty, slopComment, zeroDecl, exportFirst, testFile, testName, testCleanup, sqlComment, pkgAlias, kindSuffix, stutter,
 	)
 }
@@ -202,6 +203,108 @@ var sqlArgs = &analysis.Analyzer{
 		}
 		return nil, nil
 	},
+}
+
+var sharedSQL = &analysis.Analyzer{
+	Name: "sharedsql",
+	Doc:  "SQL, a whole query or a column fragment, is written inline at each pgctx/pgstmt call, never shared through a const or var",
+	Run: func(pass *analysis.Pass) (any, error) {
+		decls := map[types.Object]bool{}
+		for _, f := range pass.Files {
+			ast.Inspect(f, func(n ast.Node) bool {
+				var names []*ast.Ident
+				var values []ast.Expr
+				switch n := n.(type) {
+				case *ast.ValueSpec:
+					names, values = n.Names, n.Values
+				case *ast.AssignStmt:
+					if n.Tok == token.DEFINE {
+						for _, l := range n.Lhs {
+							id, _ := l.(*ast.Ident)
+							names = append(names, id)
+						}
+						values = n.Rhs
+					}
+				}
+				if len(names) != len(values) {
+					return true
+				}
+				for i, id := range names {
+					if lit, ok := values[i].(*ast.BasicLit); ok && id != nil && lit.Kind == token.STRING {
+						if obj := pass.TypesInfo.Defs[id]; obj != nil {
+							decls[obj] = true
+						}
+					}
+				}
+				return true
+			})
+		}
+
+		uses, sqlUses := map[types.Object]int{}, map[types.Object]int{}
+		for _, obj := range pass.TypesInfo.Uses {
+			if decls[obj] {
+				uses[obj]++
+			}
+		}
+		for _, f := range pass.Files {
+			ast.Inspect(f, func(n ast.Node) bool {
+				call, ok := n.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+				for _, a := range sqlPositions(pass, call) {
+					if id, ok := ast.Unparen(a).(*ast.Ident); ok && decls[pass.TypesInfo.Uses[id]] {
+						sqlUses[pass.TypesInfo.Uses[id]]++
+					}
+				}
+				return true
+			})
+		}
+
+		for obj, n := range sqlUses {
+			if n >= 2 && n == uses[obj] {
+				pass.Reportf(obj.Pos(), "%s shares SQL across %d calls; write the SQL inline at each call", obj.Name(), n)
+			}
+		}
+		return nil, nil
+	},
+}
+
+// sqlPositions returns the args of call that pgctx or pgstmt read as SQL text,
+// not as query values.
+func sqlPositions(pass *analysis.Pass, call *ast.CallExpr) []ast.Expr {
+	fn, ok := typeutil.Callee(pass.TypesInfo, call).(*types.Func)
+	if !ok || fn.Pkg() == nil {
+		return nil
+	}
+	switch fn.Pkg().Path() {
+	case pgctxPath:
+		idx := 1
+		switch fn.Name() {
+		case "Exec", "QueryRow", "Query":
+		case "Iter":
+			idx = 2
+		default:
+			return nil
+		}
+		if len(call.Args) <= idx {
+			return nil
+		}
+		return call.Args[idx : idx+1]
+	case pgstmtPath:
+		params := fn.Type().(*types.Signature).Params()
+		var out []ast.Expr
+		for i, a := range call.Args {
+			// a variadic call passes every extra arg to the last param
+			switch params.At(min(i, params.Len()-1)).Name() {
+			case "value", "values", "args":
+			default:
+				out = append(out, a)
+			}
+		}
+		return out
+	}
+	return nil
 }
 
 var discardedErr = &analysis.Analyzer{

@@ -65,6 +65,10 @@ func TestSQLArgs(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), sqlArgs, "sqlargs")
 }
 
+func TestSharedSQL(t *testing.T) {
+	analysistest.Run(t, analysistest.TestData(), sharedSQL, "sharedsql")
+}
+
 func TestTestFile(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), testFile, "testfile")
 }
