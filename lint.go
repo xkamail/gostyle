@@ -1236,7 +1236,7 @@ func kindWords(t types.Type) []string {
 
 var stutter = &analysis.Analyzer{
 	Name: "stutter",
-	Doc:  "exported names don't repeat the package name: booking.Service, not booking.BookingService; chat.New, not chat.NewChat",
+	Doc:  "exported names don't repeat the package name: booking.Service, not booking.BookingService or booking.ServiceBooking; chat.New, not chat.NewChat",
 	Run: func(pass *analysis.Pass) (any, error) {
 		pkg := pass.Pkg.Name()
 		if pkg == "main" {
@@ -1256,6 +1256,9 @@ var stutter = &analysis.Analyzer{
 					pass.Reportf(id.Pos(), "%s stutters as %s.%s; name it %s", name, pkg, name, name[len(pkg):])
 				} else if strings.EqualFold(name, "New"+pkg) {
 					pass.Reportf(id.Pos(), "%s stutters as %s.%s; name it New", name, pkg, name)
+				} else if i := len(name) - len(pkg); i > 0 && strings.EqualFold(name[i:], pkg) &&
+					unicode.IsUpper(rune(name[i])) && (unicode.IsLower(rune(name[i-1])) || unicode.IsDigit(rune(name[i-1]))) {
+					pass.Reportf(id.Pos(), "%s stutters as %s.%s; name it %s", name, pkg, name, name[:i])
 				}
 			}
 		}
