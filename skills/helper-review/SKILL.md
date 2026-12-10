@@ -42,7 +42,7 @@ Work one package at a time. Read the func **and every caller** before deciding.
 - Exported from `pkg/` as a deliberate API, or from a handler package that another package imports.
 - Inlining would duplicate a non-trivial body into 2 callers.
 
-When unsure, keep. A wrong keep costs nothing; a wrong inline makes the caller harder to read.
+When unsure, keep. A wrong keep costs nothing; a wrong inline makes the caller harder to read. Exception: in `/api`, `/apis` and `/backoffice`, the `singleuse` lint rule fails on an unexported func of 30 lines or less with one production caller — inline it, also when a test calls it (test through the caller), or mark it as below.
 
 Mark a deliberate keep only when it would otherwise be re-flagged and re-argued (it is borderline): add `// helperscan:keep <reason>` as the last line of the doc comment. Note the space after `//` — `//helperscan:keep` is a Go directive and is stripped from the doc text, so the scanner would miss it. Don't mark obvious keeps; the list is meant to be re-run.
 

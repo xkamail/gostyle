@@ -114,3 +114,7 @@ func TestStutter(t *testing.T) {
 func TestWrapErr(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData()+"/wraperr", wrapErr, "./...")
 }
+
+func TestSingleUse(t *testing.T) {
+	analysistest.Run(t, analysistest.TestData()+"/singleuse", singleUse, "./...")
+}

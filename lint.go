@@ -38,7 +38,7 @@ var (
 func runLint() {
 	multichecker.Main(
 		pgIter, sqlStyle, sqlArgs, sharedSQL, discardedErr, handlerErr, wrapErr, stdLog, ctxBackground,
-		acronymName, moneyDecimal, validFirst, omitEmpty, slopComment, zeroDecl, exportFirst, testFile, testName, testCleanup, sqlComment, pkgAlias, kindSuffix, stutter,
+		acronymName, moneyDecimal, validFirst, omitEmpty, slopComment, zeroDecl, exportFirst, testFile, testName, testCleanup, sqlComment, pkgAlias, kindSuffix, stutter, singleUse,
 	)
 }
 
@@ -1307,6 +1307,56 @@ var stutter = &analysis.Analyzer{
 				} else if i := len(name) - len(pkg); i > 0 && strings.EqualFold(name[i:], pkg) &&
 					unicode.IsUpper(rune(name[i])) && (unicode.IsLower(rune(name[i-1])) || unicode.IsDigit(rune(name[i-1]))) {
 					pass.Reportf(id.Pos(), "%s stutters as %s.%s; name it %s", name, pkg, name, name[:i])
+				}
+			}
+		}
+		return nil, nil
+	},
+}
+
+const singleUseMaxLines = 30
+
+var singleUse = &analysis.Analyzer{
+	Name: "singleuse",
+	Doc:  "small unexported funcs in handler packages need 2+ callers; inline the others or mark them \"// helperscan:keep <reason>\"",
+	Run: func(pass *analysis.Pass) (any, error) {
+		if !isHandlerPkg(pass) {
+			return nil, nil
+		}
+		// Uses also count value uses (callbacks) and recursion, which can't be inlined.
+		calls, uses := map[types.Object]int{}, map[types.Object]int{}
+		for _, f := range pass.Files {
+			if isTest(pass, f) {
+				continue
+			}
+			ast.Inspect(f, func(n ast.Node) bool {
+				switch n := n.(type) {
+				case *ast.CallExpr:
+					if fn, ok := typeutil.Callee(pass.TypesInfo, n).(*types.Func); ok {
+						calls[fn.Origin()]++
+					}
+				case *ast.Ident:
+					if fn, ok := pass.TypesInfo.Uses[n].(*types.Func); ok {
+						uses[fn.Origin()]++
+					}
+				}
+				return true
+			})
+		}
+		for _, f := range pass.Files {
+			if ast.IsGenerated(f) || isTest(pass, f) {
+				continue
+			}
+			for _, d := range f.Decls {
+				fd, ok := d.(*ast.FuncDecl)
+				if !ok || fd.Recv != nil || fd.Body == nil || fd.Name.IsExported() ||
+					strings.Contains(fd.Doc.Text(), "helperscan:keep") {
+					continue
+				}
+				lines := pass.Fset.Position(fd.End()).Line - pass.Fset.Position(fd.Pos()).Line + 1
+				fn := pass.TypesInfo.Defs[fd.Name]
+				if lines <= singleUseMaxLines && calls[fn] == 1 && uses[fn] == 1 {
+					pass.Reportf(fd.Name.Pos(), "%s has only 1 caller; inline it, or mark it \"// helperscan:keep <reason>\"", fd.Name.Name)
 				}
 			}
 		}

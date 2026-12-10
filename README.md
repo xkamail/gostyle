@@ -41,7 +41,7 @@ go tool gostyle version                 # print the pinned version (also stamped
 ```
 
 Rules: `pgiter`, `sqlstyle`, `sqlargs`, `sharedsql`, `discardederr`, `handlererr`, `wraperr`, `stdlog`, `ctxbackground`,
-`acronym`, `moneydecimal`, `validfirst`, `omitempty`, `slopcomment`, `zerodecl`, `exportfirst`, `testfile`, `testname`, `testcleanup`, `sqlcomment`, `pkgalias`, `kindsuffix`, `stutter`.
+`acronym`, `moneydecimal`, `validfirst`, `omitempty`, `slopcomment`, `zerodecl`, `exportfirst`, `testfile`, `testname`, `testcleanup`, `sqlcomment`, `pkgalias`, `kindsuffix`, `stutter`, `singleuse`.
 Run `go tool gostyle lint help` for each rule's description.
 
 Per-repo settings are flags, e.g. `-moneydecimal.extra=credit,points` or `-validfirst.authfirst=admin`.
