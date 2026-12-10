@@ -37,7 +37,7 @@ var (
 
 func runLint() {
 	multichecker.Main(
-		pgIter, sqlStyle, sqlArgs, sharedSQL, discardedErr, handlerErr, stdLog, ctxBackground,
+		pgIter, sqlStyle, sqlArgs, sharedSQL, discardedErr, handlerErr, wrapErr, stdLog, ctxBackground,
 		acronymName, moneyDecimal, validFirst, omitEmpty, slopComment, zeroDecl, exportFirst, testFile, testName, testCleanup, sqlComment, pkgAlias, kindSuffix, stutter,
 	)
 }
@@ -407,6 +407,49 @@ var handlerErr = &analysis.Analyzer{
 					}
 					if lit, ok := call.Args[0].(*ast.BasicLit); ok && !strings.Contains(lit.Value, "%w") {
 						pass.Reportf(call.Pos(), "%s reaches the client as \"internal error\"; use arpc.NewError / arpc.NewErrorCode", name)
+					}
+					return true
+				})
+			}
+		}
+		return nil, nil
+	},
+}
+
+var wrapErr = &analysis.Analyzer{
+	Name: "wraperr",
+	Doc:  "arpc handlers return err directly, not wrapped with fmt.Errorf",
+	Run: func(pass *analysis.Pass) (any, error) {
+		if !isHandlerPkg(pass) {
+			return nil, nil
+		}
+		for _, f := range pass.Files {
+			if isTest(pass, f) {
+				continue
+			}
+			for _, d := range f.Decls {
+				fd, ok := d.(*ast.FuncDecl)
+				if !ok {
+					continue
+				}
+				if _, _, _, ok := handlerSig(pass, fd); !ok {
+					continue
+				}
+				ast.Inspect(fd.Body, func(n ast.Node) bool {
+					ret, ok := n.(*ast.ReturnStmt)
+					if !ok || len(ret.Results) == 0 {
+						return true
+					}
+					call, ok := ret.Results[len(ret.Results)-1].(*ast.CallExpr)
+					if !ok || len(call.Args) == 0 {
+						return true
+					}
+					fn, ok := typeutil.Callee(pass.TypesInfo, call).(*types.Func)
+					if !ok || fn.FullName() != "fmt.Errorf" {
+						return true
+					}
+					if lit, ok := call.Args[0].(*ast.BasicLit); ok && strings.Contains(lit.Value, "%w") {
+						pass.Reportf(call.Pos(), "no need to wrap with fmt.Errorf in a handler; return err directly")
 					}
 					return true
 				})

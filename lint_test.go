@@ -110,3 +110,7 @@ func TestKindSuffix(t *testing.T) {
 func TestStutter(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), stutter, "stutter")
 }
+
+func TestWrapErr(t *testing.T) {
+	analysistest.Run(t, analysistest.TestData()+"/wraperr", wrapErr, "./...")
+}

@@ -40,7 +40,7 @@ go tool gostyle upgrade [vX.Y.Z]        # bump the pinned version and reinstall 
 go tool gostyle version                 # print the pinned version (also stamped into each installed SKILL.md)
 ```
 
-Rules: `pgiter`, `sqlstyle`, `sqlargs`, `sharedsql`, `discardederr`, `handlererr`, `stdlog`, `ctxbackground`,
+Rules: `pgiter`, `sqlstyle`, `sqlargs`, `sharedsql`, `discardederr`, `handlererr`, `wraperr`, `stdlog`, `ctxbackground`,
 `acronym`, `moneydecimal`, `validfirst`, `omitempty`, `slopcomment`, `zerodecl`, `exportfirst`, `testfile`, `testname`, `testcleanup`, `sqlcomment`, `pkgalias`, `kindsuffix`, `stutter`.
 Run `go tool gostyle lint help` for each rule's description.
 
