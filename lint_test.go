@@ -61,6 +61,10 @@ func TestExportFirst(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), exportFirst, "exportfirst")
 }
 
+func TestSQLStyle(t *testing.T) {
+	analysistest.Run(t, analysistest.TestData(), sqlStyle, "sqlstyle")
+}
+
 func TestSQLArgs(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), sqlArgs, "sqlargs")
 }

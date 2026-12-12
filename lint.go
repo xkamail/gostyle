@@ -28,6 +28,7 @@ const pgstmtPath = "github.com/acoshift/pgsql/pgstmt"
 var (
 	upperSQL  = regexp.MustCompile(`\b(SELECT|INSERT|UPDATE|DELETE|FROM|WHERE|JOIN|AND|OR|NOT|ORDER|GROUP|BY|HAVING|VALUES|SET|INTO|RETURNING|LIMIT|OFFSET|EXISTS|AS|ON|CONFLICT|DO|NOTHING|IN|IS|NULL|CASE|WHEN|THEN|ELSE|END|DISTINCT|COUNT|COALESCE|SUM)\b`)
 	sqlQuoted = regexp.MustCompile(`'[^']*'|"[^"]*"`)
+	sqlClause = regexp.MustCompile(`(?i)\b(select|insert|update|delete|where|set|values|returning|on\s+conflict|join|group\s+by|order\s+by|having|limit|offset|union)\b`)
 	acronym   = regexp.MustCompile(`(^|[a-z0-9])(Id|Ids|Url|Urls|Uri|Api|Http|Json|Sql|Ip)([A-Z0-9]|$)`)
 	codeToken = regexp.MustCompile(`[(){}]|:=|\breturn\b`)
 	banner    = regexp.MustCompile(`^\s*[-=*#~/]{3,}`)
@@ -108,7 +109,7 @@ var pgIter = &analysis.Analyzer{
 
 var sqlStyle = &analysis.Analyzer{
 	Name: "sqlstyle",
-	Doc:  "SQL passed to pgctx must be a lowercase backtick string",
+	Doc:  "SQL passed to pgctx must be a lowercase backtick string, multi-line when it has more than 2 clauses",
 	Run: func(pass *analysis.Pass) (any, error) {
 		for _, f := range pass.Files {
 			ast.Inspect(f, func(n ast.Node) bool {
@@ -136,6 +137,9 @@ var sqlStyle = &analysis.Analyzer{
 				}
 				if m := upperSQL.FindString(sqlQuoted.ReplaceAllString(lit.Value, "")); m != "" {
 					pass.Reportf(lit.Pos(), "SQL keywords must be lowercase (found %q)", m)
+				}
+				if !strings.Contains(lit.Value, "\n") && len(sqlClause.FindAllString(sqlQuoted.ReplaceAllString(lit.Value, ""), -1)) > 2 {
+					pass.Reportf(lit.Pos(), "SQL with more than 2 clauses must be multi-line, 1 clause per line")
 				}
 				return true
 			})
