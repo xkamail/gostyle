@@ -22,10 +22,8 @@ import (
 	"golang.org/x/tools/go/types/typeutil"
 )
 
-const (
-	pgctxPath  = "github.com/acoshift/pgsql/pgctx"
-	pgstmtPath = "github.com/acoshift/pgsql/pgstmt"
-)
+// pgctx is matched by package name, so acoshift/pgsql/pgctx and a repo's own copy both count.
+const pgstmtPath = "github.com/acoshift/pgsql/pgstmt"
 
 var (
 	upperSQL  = regexp.MustCompile(`\b(SELECT|INSERT|UPDATE|DELETE|FROM|WHERE|JOIN|AND|OR|NOT|ORDER|GROUP|BY|HAVING|VALUES|SET|INTO|RETURNING|LIMIT|OFFSET|EXISTS|AS|ON|CONFLICT|DO|NOTHING|IN|IS|NULL|CASE|WHEN|THEN|ELSE|END|DISTINCT|COUNT|COALESCE|SUM)\b`)
@@ -44,7 +42,7 @@ func runLint() {
 
 func pgFunc(pass *analysis.Pass, call *ast.CallExpr) string {
 	fn, ok := typeutil.Callee(pass.TypesInfo, call).(*types.Func)
-	if !ok || fn.Pkg() == nil || fn.Pkg().Path() != pgctxPath {
+	if !ok || fn.Pkg() == nil || fn.Pkg().Name() != "pgctx" || fn.Pkg() == pass.Pkg {
 		return ""
 	}
 	return fn.Name()
@@ -282,8 +280,8 @@ func sqlPositions(pass *analysis.Pass, call *ast.CallExpr) []ast.Expr {
 	if !ok || fn.Pkg() == nil {
 		return nil
 	}
-	switch fn.Pkg().Path() {
-	case pgctxPath:
+	switch {
+	case fn.Pkg().Name() == "pgctx":
 		idx := 1
 		switch fn.Name() {
 		case "Exec", "QueryRow", "Query":
@@ -296,7 +294,7 @@ func sqlPositions(pass *analysis.Pass, call *ast.CallExpr) []ast.Expr {
 			return nil
 		}
 		return call.Args[idx : idx+1]
-	case pgstmtPath:
+	case fn.Pkg().Path() == pgstmtPath:
 		params := fn.Type().(*types.Signature).Params()
 		var out []ast.Expr
 		for i, a := range call.Args {
