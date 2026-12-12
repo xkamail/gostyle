@@ -146,7 +146,7 @@ var sqlStyle = &analysis.Analyzer{
 
 var sqlArgs = &analysis.Analyzer{
 	Name: "sqlargs",
-	Doc:  "args after a multi-line SQL string, and its Scan args, go one per line with ) on its own line",
+	Doc:  "args after a multi-line SQL string or wrapped after a one-line SQL string, and its Scan args, go one per line with ) on its own line",
 	Run: func(pass *analysis.Pass) (any, error) {
 		line := func(p token.Pos) int { return pass.Fset.Position(p).Line }
 		multiLineSQL := func(call *ast.CallExpr, idx int) bool {
@@ -192,7 +192,7 @@ var sqlArgs = &analysis.Analyzer{
 				if len(call.Args) <= idx+1 {
 					return true
 				}
-				if !multiLineSQL(call, idx) {
+				if !multiLineSQL(call, idx) && line(call.Args[idx+1].Pos()) == line(call.Args[idx].End()) {
 					return true
 				}
 				onePerLine(call.Args[idx].End(), call.Args[idx+1:], call.Rparen, "query arg")

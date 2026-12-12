@@ -67,3 +67,16 @@ func bad(ctx context.Context, id string) {
 		id,
 	).Scan(&a) // want `put each Scan arg on its own line`
 }
+
+func oneLineSQL(ctx context.Context, id, a string) {
+	_, _ = pgctx.Exec(ctx, `update t set a = $2 where id = $1`, id, a)
+	_, _ = pgctx.Exec(ctx, `update t set a = $2 where id = $1`,
+		id,
+		a,
+	)
+	_, _ = pgctx.Exec(ctx, `update t set a = $2 where id = $1`,
+		id, a) // want `put each query arg on its own line`
+	_, _ = pgctx.Exec(ctx, `update t set a = $2 where id = $1`,
+		id,
+		a) // want `put \) after the last query arg on its own line`
+}
