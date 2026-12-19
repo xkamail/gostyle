@@ -2,6 +2,7 @@
 //
 //	gostyle lint ./...                   # analyzers; exits non-zero on findings
 //	gostyle lint -acronym=false ./...    # disable one rule
+//	gostyle lint -custom ./dir ./...     # also run the repo's own analyzers with go run
 //	gostyle helpers ./...                # small, rarely-called funcs as JSON (helper-review)
 //	gostyle helpers -tests ./...         # same for _test.go helpers, with same-body duplicates
 //	gostyle comments ./...               # narration-comment candidates as JSON (comment-review)
@@ -43,6 +44,18 @@ func main() {
 	cmd, args := os.Args[1], os.Args[2:]
 	switch cmd {
 	case "lint":
+		dir, rest, pkgs, err := splitCustom(args)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		if dir != "" {
+			if err := runCustomLint(dir, rest, pkgs); err != nil {
+				fmt.Fprintln(os.Stderr, "gostyle lint:", err)
+				os.Exit(1)
+			}
+			return
+		}
 		os.Args = append([]string{"gostyle lint"}, args...)
 		runLint()
 	case "helpers":
